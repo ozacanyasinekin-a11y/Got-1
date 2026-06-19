@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dünya Kupası - Piksel Mobil Pro</title>
+    <style>
+        :root {
+            --bg-color: #090d16;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --panel-border: #334155;
+            --text-color: #f8fafc;
+            --neon-blue: #00f2fe;
+            --neon-green: #00ff87;
+            --neon-red: #ff416c;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: monospace; user-select: none; }
+        body { background: var(--bg-color); color: var(--text-color); overflow: hidden; height: 100vh; display: flex; justify-content: center; align-items: center; }
+
+        #gameContainer {
+            width: 100vw; height: 100vh; max-width: 480px; max-height: 720px;
+            background: #0f172a; border: 3px solid var(--panel-border); position: relative; overflow: hidden;
+        }
+
+        .hud-bar {
+            height: 50px; background: #020617; border-bottom: 2px solid var(--panel-border);
+            display: flex; justify-content: space-between; align-items: center; padding: 0 15px; font-size: 13px; font-weight: bold;
+        }
+        .hud-v { color: var(--neon-green); }
+
+        .screen { width: 100%; height: calc(100% - 50px); position: absolute; top: 50px; left: 0; display: none; padding: 15px; }
+        .screen.active { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; }
+
+        .title { font-size: 20px; color: var(--neon-blue); margin-bottom: 15px; text-align: center; text-shadow: 0 0 5px var(--neon-blue); }
+        .info-txt { font-size: 12px; color: #94a3b8; margin-bottom: 15px; text-align: center; }
+
+        .menu-grid { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 320px; }
+        .mobile-btn {
+            background: #1e293b; border: 2px solid #475569; color: white; padding: 14px; font-size: 14px;
+            font-weight: bold; border-radius: 6px; text-align: center; cursor: pointer;
+        }
+        .mobile-btn:active { border-color: var(--neon-blue); background: #334155; }
+        .btn-green { border-color: var(--neon-green); color: var(--neon-green); }
+
+        .canvas-holder { border: 3px solid #475569; background: #000; overflow: hidden; line-height: 0; }
+
+        .dpad-container { display: flex; justify-content: center; gap: 40px; width: 100%; margin-top: 15px; }
+        .dpad-btn {
+            width: 75px; height: 75px; background: #1e293b; border: 3px solid #64748b;
+            border-radius: 50%; display: flex; justify-content: center; align-items: center;
+            font-size: 26px; color: white; font-weight: bold;
+        }
+        .dpad-btn:active { background: var(--neon-blue); }
+
+        .goal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; max-width: 400px; margin-top: 15px; }
+        .btn-back { position: absolute; bottom: 15px; left: 15px; background: #334155; padding: 6px 12px; border-radius: 4px; color: #fff; font-size: 12px; border: none; }
+    </style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <!-- ÜST HUD -->
+    <div class="hud-bar">
+        <div>🏆 <span style="color:var(--neon-red)">TÜRKİYE</span></div>
+        <div>Stage: <span id="hStage" class="hud-v">Grup Maçı</span></div>
+        <div>💰 Paranız: <span id="hMoney" class="hud-v">0 ₺</span></div>
+    </div>
+
+    <!-- ANA MENÜ -->
+    <div id="mainScreen" class="screen active">
+        <div class="title">DÜNYA KUPASI TURNUVASI</div>
+        <div class="info-txt">Piksel Karakterler & Türkiye Forması Aktif!</div>
+        <div class="menu-grid">
+            <div class="mobile-btn btn-green" onclick="startTournamentMatch()">🏟️ KUPA MAÇINA ÇIK (PENALTI)</div>
+            <div class="mobile-btn" onclick="openScreen('clubScreen')">🎆 GECE KULÜBÜ (BAR)</div>
+            <div class="mobile-btn" onclick="openScreen('driveScreen')">🏎️ OTOBAN SÜRÜŞ MODU</div>
+        </div>
+    </div>
+
+    <!-- PENALTI SEÇENEĞİ (PİKSEL OYUNCU VE KRAMPONLAR) -->
+    <div id="penaltyScreen" class="screen">
+        <div id="pScoreboard" style="font-size: 15px; font-weight: bold; margin-bottom: 8px;">TÜRKİYE 0 - 0 RAKİP</div>
+        <div class="canvas-holder">
+            <canvas id="penaltyCanvas" width="400" height="240"></canvas>
+        </div>
+        <div class="goal-grid" id="pControls">
+            <div class="mobile-btn" onclick="shootPenalty(0)">Sol Üst</div>
+            <div class="mobile-btn" onclick="shootPenalty(1)">Orta Üst</div>
+            <div class="mobile-btn" onclick="shootPenalty(2)">Sağ Üst</div>
+            <div class="mobile-btn" onclick="shootPenalty(3)">Sol Alt</div>
+            <div class="mobile-btn" onclick="shootPenalty(4)">Orta Alt</div>
+            <div class="mobile-btn" onclick="shootPenalty(5)">Sağ Alt</div>
+        </div>
+        <div id="pNextBox" style="display:none; margin-top:15px; width:100%; max-width:320px;">
+            <div class="mobile-btn btn-green" onclick="advanceStage()">Kupada Sonraki Tura Geç!</div>
+        </div>
+    </div>
+
+    <!-- GECE KULÜBÜ -->
+    <div id="clubScreen" class="screen">
+        <div class="title" style="color: var(--neon-red);">🌟 GALAXY LOUNGE BAR</div>
+        <div class="info-txt">Kupa yorgunluğunu atmak için barda takıl kanka.</div>
+        <div class="menu-grid">
+            <div class="mobile-btn" onclick="buyClub(200, 'Enerji İçeceği aldın!')">🥤 Enerji Barı (-200 ₺)</div>
+            <div class="mobile-btn" onclick="buyClub(1000, 'Şampanya patlatıldı!')">🍾 Şampanya Patlat (-1,000 ₺)</div>
+        </div>
+        <div id="clubMsg" style="margin-top:15px; font-weight:bold; color:var(--neon-green); text-align:center;"></div>
+        <button class="btn-back" onclick="openScreen('mainScreen')">⬅ Geri</button>
+    </div>
+
+    <!-- OTOBAN SÜRÜŞÜ (PİKSEL ARABALAR) -->
+    <div id="driveScreen" class="screen">
+        <div style="font-weight: bold; margin-bottom: 5px; color:var(--neon-green)">Skor: <span id="driveCash">0</span> ₺</div>
+        <div class="canvas-holder">
+            <canvas id="highwayCanvas" width="320" height="340"></canvas>
+        </div>
+        <div class="dpad-container">
+            <div class="dpad-btn" id="btnLeft">◀</div>
+            <div class="dpad-btn" id="btnRight">▶</div>
+        </div>
+        <button class="btn-back" onclick="openScreen('mainScreen')">⬅ Menü</button>
+    </div>
+</div>
+
+<script>
+    let pData = { money: 1000, stageIdx: 0 };
+    const stages = ["Grup Maçı", "Çeyrek Final", "Yarı Final", "FİNAL MAÇI"];
+    const opponents = ["Brezilya", "Almanya", "İtalya", "Fransa", "Arjantin"];
+    
+    let mState = { opp: "", pG: 0, oG: 0, shot: 0 };
+    let animLoop, driveX = 140, driveScore = 0, traffic = [], touchLeft = false, touchRight = false;
+    let isCrashed = false, crashTimer = 0, crashSpin = 0, crashYDelta = 0;
+
+    const netZones = [
+        {x: 110, y: 85},  {x: 200, y: 85},  {x: 290, y: 85},
+        {x: 110, y: 130}, {x: 200, y: 130}, {x: 290, y: 130}
+    ];
+
+    let pAnim = { bX: 200, bY: 190, bSize: 6, pX: 200, pY: 215, kX: 200, kY: 105, step: 'idle', tX: 200, tY: 105, kTx: 200, kTy: 105 };
+
+    window.onload = function() {
+        updateHUD();
+        setupMobileControls();
+    };
+
+    function updateHUD() {
+        document.getElementById("hStage").innerText = stages[pData.stageIdx] || "ŞAMPİYON TÜRKİYE!";
+        document.getElementById("hMoney").innerText = pData.money + " ₺";
+    }
+
+    function openScreen(id) {
+        cancelAnimationFrame(animLoop);
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        if(id === 'driveScreen') startDriveGame();
+    }
+
+    function buyClub(cost, msg) {
+        let out = document.getElementById("clubMsg");
+        if(pData.money >= cost) { pData.money -= cost; updateHUD(); out.innerText = "🎉 " + msg; } 
+        else { out.innerText = "❌ Para kalmadı kanka!"; }
+    }
+
+    // --- DÜNYA KUPASI PENALTI MODU ---
+    function startTournamentMatch() {
+        if(pData.stageIdx >= stages.length) { alert("Kupayı zaten kazandın kanka! Kralsın!"); return; }
+        mState.opp = opponents[Math.floor(Math.random() * opponents.length)];
+        mState.pG = 0; mState.oG = 0; mState.shot = 0;
+
+        document.getElementById("pScoreboard").innerText = `TÜRKİYE ${mState.pG} - ${mState.oG} ${mState.opp.toUpperCase()}`;
+        document.getElementById("pControls").style.display = "grid";
+        document.getElementById("pNextBox").style.display = "none";
+        
+        openScreen("penaltyScreen");
+        resetPenaltyScene();
+        renderPenalty();
+    }
+
+    function resetPenaltyScene() {
+        pAnim = { bX: 200, bY: 185, bSize: 6, pX: 200, pY: 210, kX: 200, kY: 110, step: 'idle', tX: 200, tY: 110, kTx: 200, kTy: 110 };
+    }
+
+    // PİKSEL KARAKTERLER, AY-YILDIZ FORMA VE KRAMPON ÇİZİMLERİ
+    function drawPixelPlayer(ctx, x, y, isPlayerTeam) {
+        ctx.save();
+        // Gövde / Forma
+        ctx.fillStyle = isPlayerTeam ? "#dc2626" : "#2563eb"; // Türkiye=Kırmızı, Rakip=Mavi
+        ctx.fillRect(x - 10, y - 25, 20, 25); 
+
+        // Türkiye Forması Göğüs Beyaz Şeridi ve Ay Yıldız Temsili
+        if(isPlayerTeam) {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(x - 10, y - 18, 20, 5); // Beyaz şerit
+            ctx.fillStyle = "#dc2626";
+            ctx.fillRect(x - 2, y - 17, 3, 3); // Küçük kırmızı nokta (ay-yıldız detayı)
+        }
+
+        // Kafa (Piksel Blok)
+        ctx.fillStyle = "#fbcfe8";
+        ctx.fillRect(x - 6, y - 37, 12, 12);
+
+        // Kollar
+        ctx.fillStyle = isPlayerTeam ? "#dc2626" : "#2563eb";
+        ctx.fillRect(x - 14, y - 25, 4, 15);
+        ctx.fillRect(x + 10, y - 25, 4, 15);
+
+        // Bacaklar / Şort
+        ctx.fillStyle = "#ffffff"; // Beyaz Şort
+        ctx.fillRect(x - 9, y, 7, 10);
+        ctx.fillRect(x + 2, y, 7, 10);
+
+        // DETAYLI PİKSEL KRAMPONLAR
+        ctx.fillStyle = "#eab308"; // Altın Sarısı Parlak Kramponlar
+        ctx.fillRect(x - 11, y + 10, 10, 4);
+        ctx.fillRect(x + 1, y + 10, 10, 4);
+        ctx.restore();
+    }
+
+    function renderPenalty() {
+        let cvs = document.getElementById("penaltyCanvas");
+        let ctx = cvs.getContext("2d");
+
+        // Saha ve Arka Plan
+        ctx.fillStyle = "#166534"; ctx.fillRect(0,0,400,240);
+        ctx.fillStyle = "#0f172a"; ctx.fillRect(0,0,400,60); // Tribün alanı
+
+        // Kale Çizgileri
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3;
+        ctx.strokeRect(80, 60, 240, 80);
+
+        // Kaleci (Piksel Karakter)
+        drawPixelPlayer(ctx, pAnim.kX, pAnim.kY, false);
+        ctx.fillStyle = "#fff"; ctx.font = "9px monospace"; ctx.fillText(mState.opp, pAnim.kX - 20, pAnim.kY - 42);
+
+        // Oyuncu (Sırtı Dönük Piksel Türkiye Oyuncusu)
+        drawPixelPlayer(ctx, pAnim.pX, pAnim.pY, true);
+        ctx.fillStyle = "#fff"; ctx.font = "bold 10px monospace"; ctx.fillText("10", pAnim.pX - 6, pAnim.pY - 12);
+
+        // Piksel Top
+        ctx.fillStyle = "#ffffff"; ctx.fillRect(pAnim.bX - pAnim.bSize/2, pAnim.bY - pAnim.bSize/2, pAnim.bSize, pAnim.bSize);
+    }
+
+    function shootPenalty(zone) {
+        document.getElementById("pControls").style.display = "none";
+        mState.shot++;
+
+        pAnim.tX = netZones[zone].x; pAnim.tY = netZones[zone].y;
+        let kZone = Math.floor(Math.random() * 6);
+        pAnim.kTx = netZones[kZone].x; pAnim.kTy = netZones[kZone].y;
+
+        let goal = (zone !== kZone);
+        pAnim.step = 'fly';
+
+        function frame() {
+            if(pAnim.step === 'fly') {
+                pAnim.bX += (pAnim.tX - pAnim.bX) * 0.12;
+                pAnim.bY += (pAnim.tY - pAnim.bY) * 0.12;
+                pAnim.kX += (pAnim.kTx - pAnim.kX) * 0.10;
+
+                if(Math.abs(pAnim.bY - pAnim.tY) < 3) {
+                    pAnim.step = 'done';
+                    if(goal) mState.pG++; else mState.oG++;
+                    document.getElementById("pScoreboard").innerText = `TÜRKİYE ${mState.pG} - ${mState.oG} ${mState.opp.toUpperCase()}`;
+                    
+                    setTimeout(() => {
+                        if(mState.shot < 3) {
+                            resetPenaltyScene();
+                            document.getElementById("pControls").style.display = "grid";
+                            renderPenalty();
+                        } else {
+                            endTournamentMatchLogic();
+                        }
+                    }, 1000);
+                    return;
+                }
+            }
+            renderPenalty();
+            animLoop = requestAnimationFrame(frame);
+        }
+        frame();
+    }
+
+    function endTournamentMatchLogic() {
+        document.getElementById("pControls").style.display = "none";
+        document.getElementById("pNextBox").style.display = "block";
+
+        if(mState.pG >= mState.oG) {
+            pData.money += 2000;
+            alert(`🎉 MAÇI KAZANDIK kanka! Turnuvada bir üst tura tırmanıyoruz!`);
+        } else {
+            alert(`😔 Elendik! Ama pes etmek yok, yeniden deniyoruz.`);
+            pData.stageIdx = 0;
+        }
+        updateHUD();
+    }
+
+    function advanceStage() {
+        pData.stageIdx++;
+        if(pData.stageIdx >= stages.length) {
+            alert("🏆 KUPAYI ALDIK LAN! DÜNYA ŞAMPİYONU TÜRKİYE! 🇹🇷");
+            pData.stageIdx = 0;
+        }
+        updateHUD();
+        openScreen("mainScreen");
+    }
+
+    // --- PİKSEL ARABA SÜRÜŞ SİSTEMİ ---
+    function startDriveGame() {
+        driveScore = 0; driveX = 140; traffic = [];
+        isCrashed = false; crashTimer = 0; crashSpin = 0; crashYDelta = 0;
+        addTraffic();
+        loopDrive();
+    }
+
+    function addTraffic() {
+        let lanes = [60, 140, 220];
+        let lane = lanes[Math.floor(Math.random() * lanes.length)];
+        traffic.push({ x: lane, y: -70, w: 28, h: 50, color: "#9333ea" });
+    }
+
+    function loopDrive() {
+        let cvs = document.getElementById("highwayCanvas"); if(!cvs) return;
+        let ctx = cvs.getContext("2d");
+
+        // Piksel Yol Çizimi
+        ctx.fillStyle = "#334155"; ctx.fillRect(0,0,320,340);
+        ctx.fillStyle = "#1e293b"; ctx.fillRect(40,0,240,340); // Asfalt
+
+        if(!isCrashed) {
+            if (touchLeft && driveX > 45) driveX -= 4;
+            if (touchRight && driveX < 245) driveX += 4;
+        }
+
+        // Trafik Kontrolü
+        for(let i = traffic.length - 1; i >= 0; i--) {
+            let t = traffic[i];
+            if(!isCrashed) t.y += 4;
+
+            // Piksel Blok Araba Tasarımı
+            ctx.fillStyle = t.color; ctx.fillRect(t.x, t.y, t.w, t.h);
+            ctx.fillStyle = "#000"; ctx.fillRect(t.x + 4, t.y + 10, t.w - 8, 12); // Cam
+
+            // Anında sürtme çarpışma algılayıcı
+            if (!isCrashed && driveX < t.x + t.w && driveX + 28 > t.x && 260 < t.y + t.h && 310 > t.y) {
+                isCrashed = true;
+                crashTimer = 0;
+            }
+
+            if(t.y > 340) { traffic.splice(i, 1); driveScore += 100; document.getElementById("driveCash").innerText = driveScore; }
+        }
+
+        // Oyuncu Arabası + Sıçrama ve Havada Dönme Efekti
+        ctx.save();
+        if(isCrashed) {
+            crashTimer++;
+            crashSpin += 0.3;
+            crashYDelta = Math.sin((crashTimer / 25) * Math.PI) * 70; // Havaya fırlama
+
+            ctx.translate(driveX + 14, 285 - crashYDelta);
+            ctx.rotate(crashSpin);
+            ctx.translate(-(driveX + 14), -285);
+        }
+
+        // Piksel Oyuncu Arabası
+        ctx.fillStyle = "#06b6d4"; ctx.fillRect(driveX, 260, 28, 50);
+        ctx.fillStyle = "#000"; ctx.fillRect(driveX + 4, 275, 20, 12); // Camlar
+        ctx.fillStyle = "#fbbf24"; ctx.fillRect(driveX + 2, 260, 5, 4); ctx.fillRect(driveX + 21, 260, 5, 4); // Farlar
+        ctx.restore();
+
+        if(isCrashed && crashTimer > 40) {
+            alert(`💥 PİKSEL SÜRTME! Havada fırıl fırıl 5 tur döndükten sonra çakıldın kanka! Kazanç: ${driveScore} ₺`);
+            pData.money += driveScore; updateHUD(); openScreen("mainScreen"); return;
+        }
+
+        if(Math.random() < 0.02 && traffic.length < 2 && !isCrashed) addTraffic();
+        animLoop = requestAnimationFrame(loopDrive);
+    }
+
+    function setupMobileControls() {
+        let lBtn = document.getElementById("btnLeft"); let rBtn = document.getElementById("btnRight");
+        lBtn.addEventListener("touchstart", (e) => { e.preventDefault(); touchLeft = true; });
+        lBtn.addEventListener("touchend", () => touchLeft = false);
+        rBtn.addEventListener("touchstart", (e) => { e.preventDefault(); touchRight = true; });
+        rBtn.addEventListener("touchend", () => touchRight = false);
+
+        lBtn.addEventListener("mousedown", () => touchLeft = true); lBtn.addEventListener("mouseup", () => touchLeft = false);
+        rBtn.addEventListener("mousedown", () => touchRight = true); rBtn.addEventListener("mouseup", () => touchRight = false);
+    }
+</script>
+</body>
+</html>
